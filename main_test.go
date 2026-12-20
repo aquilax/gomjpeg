@@ -173,6 +173,37 @@ func TestFollowDisplaysQueuedImagesAfterEachInterval(t *testing.T) {
 	}
 }
 
+func TestFollowKeepsInitialFrameAfterIntervalUntilReplaced(t *testing.T) {
+	dir := t.TempDir()
+	initialPath := filepath.Join(dir, "initial.png")
+	writeSolidPNG(t, initialPath, color.RGBA{R: 220, A: 255})
+
+	server := NewSlideServer()
+	interval := 100 * time.Millisecond
+	stop, err := startFollow(server, dir, 32, 32, 85, interval)
+	if err != nil {
+		t.Fatalf("startFollow() error = %v", err)
+	}
+	defer stop()
+
+	initialFrame := waitForFrame(t, server, func(frame []byte) bool {
+		return len(frame) > 0
+	})
+	time.Sleep(2 * interval)
+	frame, _ := server.GetState()
+	if !bytes.Equal(frame, initialFrame) {
+		t.Fatal("initial frame was cleared after its display interval")
+	}
+
+	writeSolidPNG(t, filepath.Join(dir, "new.png"), color.RGBA{B: 220, A: 255})
+	newFrame := waitForFrame(t, server, func(frame []byte) bool {
+		return len(frame) > 0 && !bytes.Equal(frame, initialFrame)
+	})
+	if bytes.Equal(initialFrame, newFrame) {
+		t.Fatal("new image did not replace the initial frame")
+	}
+}
+
 func writeSolidPNG(t *testing.T, path string, fill color.Color) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

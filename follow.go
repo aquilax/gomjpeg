@@ -159,6 +159,7 @@ func runFollow(ctx context.Context, watcher *fsnotify.Watcher, server *MJPEGServ
 
 	var displayTimer *time.Timer
 	var displayTimerC <-chan time.Time
+	initialFrame := hasInitialImage
 	if hasInitialImage {
 		displayTimer = time.NewTimer(interval)
 		displayTimerC = displayTimer.C
@@ -191,6 +192,7 @@ func runFollow(ctx context.Context, watcher *fsnotify.Watcher, server *MJPEGServ
 				}
 			}
 			if len(ready) > 0 && displayQueuedImage(server, queue, baseDir, width, height, quality) {
+				initialFrame = false
 				if displayTimer == nil {
 					displayTimer = time.NewTimer(interval)
 				} else {
@@ -200,8 +202,13 @@ func runFollow(ctx context.Context, watcher *fsnotify.Watcher, server *MJPEGServ
 			}
 		case <-displayTimerC:
 			if displayQueuedImage(server, queue, baseDir, width, height, quality) {
+				initialFrame = false
 				resetTimer(displayTimer, interval)
 				displayTimerC = displayTimer.C
+				continue
+			}
+			if initialFrame {
+				displayTimerC = nil
 				continue
 			}
 			displayTimerC = nil

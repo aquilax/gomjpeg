@@ -50,7 +50,8 @@ gomjpeg follow ./slides
 
 New images replace the current frame immediately and are queued for display
 only in follow mode. Queued images appear for the configured interval; if no
-images are queued after that interval, the frame is cleared.
+images are queued after a newly arrived image's interval, the frame is cleared.
+The newest image found at startup remains visible until a new image arrives.
 
 ## Options
 
