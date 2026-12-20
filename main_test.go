@@ -173,7 +173,7 @@ func TestFollowDisplaysQueuedImagesAfterEachInterval(t *testing.T) {
 	}
 }
 
-func TestFollowKeepsInitialFrameAfterIntervalUntilReplaced(t *testing.T) {
+func TestFollowKeepsLatestFrameAfterIntervalWhileDirectoryHasImages(t *testing.T) {
 	dir := t.TempDir()
 	initialPath := filepath.Join(dir, "initial.png")
 	writeSolidPNG(t, initialPath, color.RGBA{R: 220, A: 255})
@@ -202,6 +202,40 @@ func TestFollowKeepsInitialFrameAfterIntervalUntilReplaced(t *testing.T) {
 	if bytes.Equal(initialFrame, newFrame) {
 		t.Fatal("new image did not replace the initial frame")
 	}
+
+	time.Sleep(2 * interval)
+	frame, _ = server.GetState()
+	if !bytes.Equal(frame, newFrame) {
+		t.Fatal("latest frame was cleared while images remained in the directory")
+	}
+}
+
+func TestFollowClearsFrameWhenDirectoryBecomesEmpty(t *testing.T) {
+	dir := t.TempDir()
+	imagePath := filepath.Join(dir, "image.png")
+	writeSolidPNG(t, imagePath, color.RGBA{R: 220, A: 255})
+
+	server := NewSlideServer()
+	stop, err := startFollow(server, dir, 32, 32, 85, 100*time.Millisecond)
+	if err != nil {
+		t.Fatalf("startFollow() error = %v", err)
+	}
+	defer stop()
+
+	waitForFrame(t, server, func(frame []byte) bool {
+		return len(frame) > 0
+	})
+	if err := os.Remove(imagePath); err != nil {
+		t.Fatalf("remove image: %v", err)
+	}
+
+	blank, err := blankJPEG(32, 32, 85)
+	if err != nil {
+		t.Fatalf("blankJPEG() error = %v", err)
+	}
+	waitForFrame(t, server, func(frame []byte) bool {
+		return bytes.Equal(frame, blank)
+	})
 }
 
 func writeSolidPNG(t *testing.T, path string, fill color.Color) {
